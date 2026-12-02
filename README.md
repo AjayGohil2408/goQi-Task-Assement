@@ -6,7 +6,7 @@ Task 5 also adds a standalone Node.js/PostgreSQL read-only variant at `/variant/
 
 For Task 7, optionally add a Gemini API key to `GEMINI_API_KEY` in `.env`. The AI priority helper sends the title and description to Gemini only after the signed-in user clicks **Suggest priority**. The response is parsed and checked against `low`, `medium`, and `high`; the app asks before copying the suggestion into a new task. The key stays in the PHP service environment.
 
-Full-stack task manager built for the GoQI interview assessment. Core Tasks 1–3 are implemented. Task 4 (Docker) is included as a convenient local run path. Tasks 5–7 are described as future work; no cloud deployment or AI service credentials are included.
+Full-stack task manager built for the GoQI interview assessment. Tasks 1-5 and 7 are implemented. Task 6 is a deployment plan only; no cloud deployment has been performed. Local credentials belong in `.env` and are not committed.
 
 ## Run with Docker
 
@@ -15,7 +15,11 @@ Requires Docker Desktop with Compose. From this folder:
 1. Copy `.env.example` to `.env` and set unique, strong database passwords.
 2. Run `docker compose up --build`.
 3. Open <http://localhost:8080>. MySQL initializes from `backend/schema.sql` on the first database start.
-4. Register an account. To promote the first account to admin, run `docker compose exec db mysql -uroot -p"$MYSQL_ROOT_PASSWORD" task_manager -e "UPDATE users SET role_id=(SELECT id FROM roles WHERE name='admin') WHERE email='your@email';"` (PowerShell users can run `docker compose exec db mysql -uroot -p task_manager` and enter the root password, then execute the UPDATE).
+4. Register an account. Admin accounts are promoted explicitly through the database; see `AUTHORIZATION.md` for the promotion SQL.
+
+Run the available integration checks with `powershell -ExecutionPolicy Bypass -File .\verify-assessment.ps1`. The script creates unique temporary users and tasks, then removes them.
+
+For Gemini, create a key in Google AI Studio and run `powershell -ExecutionPolicy Bypass -File .\configure-gemini-key.ps1`. The key is saved only in local `.env`; run `docker compose up -d --force-recreate api` to load it.
 
 For a clean database reinitialization, stop Compose and remove its `db_data` volume.
 
@@ -28,26 +32,31 @@ For a clean database reinitialization, stop Compose and remove its `db_data` vol
 
 ## API and security
 
-All routes use JSON under `/api`. Register/login establish an HttpOnly, SameSite session cookie; the API returns a CSRF token which mutating requests must send as `X-CSRF-Token`. Sessions expire after 30 minutes idle. Passwords use `password_hash`/`password_verify`; SQL uses PDO prepared statements. Users can access only their own tasks; admins can access all tasks. Admins can also list users and change task ownership. The first account is a regular user; promote an admin explicitly through the database as above. This avoids public self-assigned admin privileges.
+All routes use JSON under `/api`. Register/login establish an HttpOnly, SameSite session cookie; the API returns a CSRF token which mutating requests must send as `X-CSRF-Token`. Sessions expire after 30 minutes idle and refresh the account role from MySQL on each request so role changes apply to active sessions. Passwords use `password_hash`/`password_verify`; SQL uses PDO prepared statements. Users can access only their own tasks; admins can access all tasks. The API lets admins list users and assign tasks to an existing user; the React table displays task owners but does not currently include an owner selector. The first account is a regular user; promote admins explicitly through the database. This avoids public self-assigned admin privileges.
 
 Routes: `GET /api/auth/me`, `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/tasks?status=todo&page=1&limit=10`, `POST /api/tasks`, `GET|PUT|DELETE /api/tasks/{id}`, authenticated `POST /api/ai/suggest-priority`, and admin-only `GET /api/users`.
 
 ## Schema and query notes (Task 3)
 
-`backend/schema.sql` defines normalized `roles`, `users`, and `tasks`, with foreign keys, unique email, status/priority checks, and indexes for `(user_id,status,due_date,id)` and `(status,due_date,id)`. The first supports the common user-filtered, due-date-ordered list; the second supports admin status filters. Pagination uses bounded LIMIT/OFFSET and stable `due_date,id` ordering. The owner join uses the users primary key. For a production deployment, validate plans against realistic row counts with `EXPLAIN ANALYZE` (MySQL 8); optimizer choices on a tiny fresh database may favor a table scan.
+`backend/schema.sql` defines normalized `roles`, `users`, and `tasks`, with foreign keys, unique email, ENUM status/priority domains, and indexes for `(user_id,status,due_date,id)` and `(status,due_date,id)`. They support owner/status filtering and admin status filtering; the users primary key supports owner joins. Pagination bounds LIMIT/OFFSET and uses stable ordering. The `due_date IS NULL` ordering expression puts dated tasks first and may still require a filesort, so validate query plans with realistic data using `EXPLAIN ANALYZE` (MySQL 8); a tiny fresh database may favor a table scan.
 
-Examples used by the API:
+Representative queries used by the API (filter clauses and integer-bounded pagination values vary by request):
 
 ```sql
-SELECT id,title,description,status,priority,due_date,user_id,created_at,updated_at
-FROM tasks WHERE user_id=? AND status=? ORDER BY due_date IS NULL,due_date,id LIMIT ? OFFSET ?;
+SELECT t.id,t.title,t.description,t.status,t.priority,t.due_date,t.user_id,
+       t.created_at,t.updated_at,u.name AS owner_name
+FROM tasks t JOIN users u ON u.id=t.user_id
+WHERE t.user_id=? AND t.status=?
+ORDER BY t.due_date IS NULL,t.due_date,t.id LIMIT 10 OFFSET 0;
 
-SELECT t.*,u.name AS owner_name,u.email AS owner_email
+SELECT t.id,t.title,t.description,t.status,t.priority,t.due_date,t.user_id,
+       t.created_at,t.updated_at,u.name AS owner_name
 FROM tasks t JOIN users u ON u.id=t.user_id
 WHERE t.status=? ORDER BY t.due_date IS NULL,t.due_date,t.id LIMIT ? OFFSET ?;
 
-SELECT user_id,COUNT(*) AS open_tasks FROM tasks
-WHERE status IN ('todo','in-progress') GROUP BY user_id;
+SELECT t.id,t.title,t.description,t.status,t.priority,t.due_date,t.user_id,
+       t.created_at,t.updated_at,u.name AS owner_name
+FROM tasks t JOIN users u ON u.id=t.user_id WHERE t.id=?;
 ```
 
 ## Assessment coverage

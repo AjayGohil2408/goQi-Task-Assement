@@ -1,6 +1,6 @@
 # Gemini priority suggestion (Task 7)
 
-Set `GEMINI_API_KEY` in `.env`; `GEMINI_MODEL` defaults to `gemini-3.8-flash` and can be changed for the model enabled on your key. The browser never receives the API key. The PHP API sends only the entered title and description after a signed-in user requests a suggestion. It does not store the prompt or provider response.
+Set `GEMINI_API_KEY` in `.env`; `GEMINI_MODEL` defaults to `gemini-3.8-flash` and can be changed for the model enabled on your key. If the configured model is overloaded or unreachable, the PHP API retries once with `gemini-3.5-flash-lite`. The browser never receives the API key. The PHP API sends only the entered title and description after a signed-in user requests a suggestion. It does not store the prompt or provider response.
 
 ## Prompt
 
