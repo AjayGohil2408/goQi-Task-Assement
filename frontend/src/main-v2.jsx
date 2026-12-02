@@ -185,7 +185,7 @@ function TaskDialog({ task, saving, csrf, error, onClose, onSave }) {
       <section className="modal" role="dialog" aria-modal="true" aria-labelledby="task-dialog-title">
         <div className="modal-head">
           <div><p className="eyebrow">TASK DETAILS</p><h2 id="task-dialog-title">{task ? 'Edit task' : 'Create a task'}</h2></div>
-          <button className="icon-button" type="button" aria-label="Close task form" onClick={onClose}>×</button>
+          <button className="icon-button" type="button" aria-label="Close task form" onClick={onClose} disabled={saving || aiBusy}>×</button>
         </div>
         {error && <div className="alert" role="alert">{error}</div>}
         <form onSubmit={handleSubmit(onSave)} className="stack" noValidate>
@@ -254,6 +254,11 @@ function TaskManager({ user, csrf, onLogout }) {
       const query = new URLSearchParams({ page: String(page), limit: '10' });
       if (filter) query.set('status', filter);
       const result = await api(`/tasks?${query}`);
+      const lastPage = Math.max(1, Math.ceil(result.total / 10));
+      if (page > lastPage) {
+        setPage(lastPage);
+        return;
+      }
       setTasks(result.tasks);
       setTotal(result.total);
     } catch (requestError) { setError(requestError.message); }
@@ -271,7 +276,7 @@ function TaskManager({ user, csrf, onLogout }) {
         method: taskDialog ? 'PUT' : 'POST', body: JSON.stringify(payload),
         headers: { 'X-CSRF-Token': csrf },
       });
-      setTaskDialog(null);
+      setTaskDialog(undefined);
       await loadTasks();
     } catch (requestError) { setError(requestError.message); }
     finally { setSaving(false); }
