@@ -44,7 +44,7 @@ if (-not $gitEmail) { Invoke-Git config user.email 'ajay.backendbrains@gmail.com
 
 # Task 1: Full-stack task workflows. The API and React entry point are integrated
 # with the session and ownership checks required by Task 2.
-Invoke-Git add -- backend/public/index.php frontend/index.html frontend/package.json frontend/vite.config.js frontend/src/main.jsx frontend/src/style.css
+Invoke-Git add -- backend/public/index.php frontend/index.html frontend/package.json frontend/vite.config.js frontend/src/main.jsx frontend/src/main-v2.jsx frontend/src/forms.css frontend/src/feedback.css frontend/src/table.css frontend/src/style.css
 Invoke-Git commit -m 'feat(task-1): build full-stack task manager CRUD' -m 'Add the PHP task API and React workspace for creating, listing, editing, changing status, and deleting tasks. Include status filters, bounded pagination, validation, and loading and error states. The integrated API is session-protected and applies task ownership checks.'
 
 # Task 2: Authentication and authorization walkthrough.
@@ -56,7 +56,7 @@ Invoke-Git add -- backend/schema.sql README.md
 Invoke-Git commit -m 'feat(task-3): add indexed schema and database design notes' -m 'Define users, roles, and tasks with foreign keys and constraints. Document the queries used by the API, index choices, EXPLAIN rationale, run instructions, and bonus-task scope.'
 
 # Task 4: Container build and local orchestration.
-Invoke-Git add -- backend/Dockerfile backend/public/.htaccess frontend/Dockerfile frontend/nginx.conf docker-compose.yml .env.example .gitignore commit-assessment.ps1
+Invoke-Git add -- backend/Dockerfile backend/public/.htaccess frontend/Dockerfile frontend/nginx.conf docker-compose.yml .env.example .gitignore commit-assessment.ps1 configure-local-secrets.ps1
 Invoke-Git commit -m 'feat(task-4): add Docker Compose development setup' -m 'Containerize the PHP API and React frontend, wire them to MySQL, add health checks and persistent storage, and provide environment-based database configuration.'
 
 $remoteUrl = 'https://github.com/AjayGohil2408/goQi-Task-Assement.git'

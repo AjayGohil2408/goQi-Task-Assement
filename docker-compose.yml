@@ -15,6 +15,21 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+  postgres-variant:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: task_manager_variant
+      POSTGRES_USER: variant_app
+      POSTGRES_PASSWORD: ${PG_VARIANT_PASSWORD:?Set PG_VARIANT_PASSWORD in .env}
+    volumes:
+      - pg_variant_data:/var/lib/postgresql/data
+      - ./node-variant/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U variant_app -d task_manager_variant"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
   api:
     build: ./backend
     restart: unless-stopped
@@ -24,13 +39,30 @@ services:
       DB_NAME: ${DB_NAME:-task_manager}
       DB_USER: ${DB_USER:-task_app}
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      VARIANT_JWT_SECRET: ${VARIANT_JWT_SECRET:?Set VARIANT_JWT_SECRET in .env}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
     depends_on:
       db:
+        condition: service_healthy
+  node-variant:
+    build: ./node-variant
+    restart: unless-stopped
+    environment:
+      PGHOST: postgres-variant
+      PGPORT: 5432
+      PGDATABASE: task_manager_variant
+      PGUSER: variant_app
+      PGPASSWORD: ${PG_VARIANT_PASSWORD:?Set PG_VARIANT_PASSWORD in .env}
+      VARIANT_JWT_SECRET: ${VARIANT_JWT_SECRET:?Set VARIANT_JWT_SECRET in .env}
+    depends_on:
+      postgres-variant:
         condition: service_healthy
   web:
     build: ./frontend
     ports:
       - "8080:80"
-    depends_on: [api]
+    depends_on: [api, node-variant]
 volumes:
   db_data:
+  pg_variant_data:

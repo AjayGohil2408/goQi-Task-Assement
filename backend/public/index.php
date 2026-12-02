@@ -18,6 +18,13 @@ function cleanTask(array $v): array {
   if ($due!==null && (!is_string($due) || !preg_match('/^\d{4}-\d{2}-\d{2}$/',$due) || !checkdate((int)substr($due,5,2),(int)substr($due,8,2),(int)substr($due,0,4)))) respond(422,['error'=>'Due date must be a valid YYYY-MM-DD date']);
   return [$title,$description,$status,$priority,$due];
 }
+function b64url(string $value): string { return rtrim(strtr(base64_encode($value), '+/', '-_'), '='); }
+function variantToken(array $user): ?string {
+  $secret=envv('VARIANT_JWT_SECRET'); if ($secret==='') return null;
+  $now=time(); $header=b64url((string)json_encode(['alg'=>'HS256','typ'=>'JWT']));
+  $payload=b64url((string)json_encode(['sub'=>(int)$user['id'],'role'=>$user['role'],'iat'=>$now,'exp'=>$now+1800]));
+  return $header.'.'.$payload.'.'.b64url(hash_hmac('sha256',$header.'.'.$payload,$secret,true));
+}
 
 session_name('goqi_session');
 session_set_cookie_params(['httponly'=>true,'secure'=>(!empty($_SERVER['HTTPS'])&&$_SERVER['HTTPS']!=='off'),'samesite'=>'Lax','path'=>'/','lifetime'=>0]);
@@ -26,21 +33,22 @@ if (!empty($_SESSION['last_seen']) && time()-(int)$_SESSION['last_seen']>1800) {
 $_SESSION['last_seen']=time();
 $method=$_SERVER['REQUEST_METHOD']; $path=parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH); $path=preg_replace('#^/api#','',$path) ?: '/';
 $route=explode('/',trim($path,'/')); $route=array_values(array_filter($route,'strlen'));
-$input=in_array($method,['POST','PUT','PATCH'],true)?body():[];
+$bodylessLogout=$method==='POST'&&($route[0]??'')==='auth'&&($route[1]??'')==='logout';
+$input=in_array($method,['POST','PUT','PATCH'],true)&&!$bodylessLogout?body():[];
 if (isset($route[0]) && $route[0]==='auth') {
   if (($route[1]??'')==='register' && $method==='POST') {
     $name=trim((string)($input['name']??'')); $email=strtolower(trim((string)($input['email']??''))); $pw=(string)($input['password']??'');
     if ($name===''||mb_strlen($name)>100||!filter_var($email,FILTER_VALIDATE_EMAIL)||strlen($pw)<10||strlen($pw)>200) respond(422,['error'=>'Enter a name, valid email, and password of 10–200 characters']);
     try { $s=db()->prepare('INSERT INTO users(name,email,password_hash) VALUES(?,?,?)'); $s->execute([$name,$email,password_hash($pw,PASSWORD_DEFAULT)]); }
     catch (PDOException $e) { if ($e->getCode()==='23000') respond(409,['error'=>'An account with that email already exists']); throw $e; }
-    session_regenerate_id(true); $_SESSION['user']=['id'=>(int)db()->lastInsertId(),'name'=>$name,'email'=>$email,'role'=>'user']; $_SESSION['csrf']=bin2hex(random_bytes(32)); respond(201,['user'=>$_SESSION['user'],'csrf'=>$_SESSION['csrf']]);
+    session_regenerate_id(true); $_SESSION['user']=['id'=>(int)db()->lastInsertId(),'name'=>$name,'email'=>$email,'role'=>'user']; $_SESSION['csrf']=bin2hex(random_bytes(32)); respond(201,['user'=>$_SESSION['user'],'csrf'=>$_SESSION['csrf'],'variant_token'=>variantToken($_SESSION['user'])]);
   }
   if (($route[1]??'')==='login' && $method==='POST') {
     $s=db()->prepare('SELECT u.id,u.name,u.email,u.password_hash,r.name role FROM users u JOIN roles r ON r.id=u.role_id WHERE u.email=?'); $s->execute([strtolower(trim((string)($input['email']??'')))]); $u=$s->fetch();
     if (!$u||!password_verify((string)($input['password']??''),$u['password_hash'])) respond(401,['error'=>'Email or password is incorrect']);
-    session_regenerate_id(true); unset($u['password_hash']); $u['id']=(int)$u['id']; $_SESSION['user']=$u; $_SESSION['csrf']=bin2hex(random_bytes(32)); respond(200,['user'=>$u,'csrf'=>$_SESSION['csrf']]);
+    session_regenerate_id(true); unset($u['password_hash']); $u['id']=(int)$u['id']; $_SESSION['user']=$u; $_SESSION['csrf']=bin2hex(random_bytes(32)); respond(200,['user'=>$u,'csrf'=>$_SESSION['csrf'],'variant_token'=>variantToken($u)]);
   }
-  if (($route[1]??'')==='me' && $method==='GET') { if (empty($_SESSION['user'])) respond(200,['user'=>null]); respond(200,['user'=>$_SESSION['user'],'csrf'=>$_SESSION['csrf']??'']); }
+  if (($route[1]??'')==='me' && $method==='GET') { if (empty($_SESSION['user'])) respond(200,['user'=>null]); respond(200,['user'=>$_SESSION['user'],'csrf'=>$_SESSION['csrf']??'','variant_token'=>variantToken($_SESSION['user'])]); }
   if (($route[1]??'')==='logout' && $method==='POST') { if (!empty($_SESSION['user']) && !hash_equals((string)($_SESSION['csrf']??''),(string)($_SERVER['HTTP_X_CSRF_TOKEN']??''))) respond(403,['error'=>'Invalid CSRF token']); $_SESSION=[]; session_destroy(); respond(200,['ok'=>true]); }
   respond(404,['error'=>'Route not found']);
 }

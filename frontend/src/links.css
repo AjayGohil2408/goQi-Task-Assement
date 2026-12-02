@@ -1,0 +1,46 @@
+.text-button,
+.auth-card a {
+  color: #3f51c5;
+  text-decoration-line: underline;
+  text-decoration-color: transparent;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  transition: color 160ms ease, text-decoration-color 160ms ease;
+}
+
+.text-button:hover,
+.auth-card a:hover {
+  color: #24378f;
+  background-color: transparent !important;
+  text-decoration-color: currentColor;
+  transform: none;
+  box-shadow: none;
+}
+
+.task-data-table .ant-btn-link {
+  border-radius: 6px;
+  color: #3f51c5;
+  text-decoration: none;
+  transition: color 160ms ease, background-color 160ms ease;
+}
+
+.task-data-table .ant-btn.ant-btn-link:not(.ant-btn-dangerous):hover {
+  color: #24378f !important;
+  text-decoration: none;
+  transform: none;
+  box-shadow: none;
+  background-color: #eef1ff;
+}
+
+.task-data-table .ant-btn-link.ant-btn-dangerous:hover {
+  color: #991b1b !important;
+  background-color: #fff1f0;
+}
+
+.text-button:focus-visible,
+.auth-card a:focus-visible,
+.task-data-table .ant-btn-link:focus-visible {
+  outline: 3px solid rgb(83 103 242 / 35%);
+  outline-offset: 2px;
+  border-radius: 5px;
+}
