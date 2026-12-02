@@ -43,12 +43,23 @@ $context=stream_context_create(['http'=>[
 ]]);
 $url='https://generativelanguage.googleapis.com/v1beta/models/'.rawurlencode($model).':generateContent';
 $raw=@file_get_contents($url,false,$context);
+$status=0;
+foreach (($http_response_header??[]) as $header) { if (preg_match('#^HTTP/\S+\s+(\d{3})#',$header,$m)) { $status=(int)$m[1]; break; } }
+// Gemini 3.8 Flash can be temporarily overloaded. Retry with the faster
+// Flash-Lite model on overload or a transport-level failure.
+$fallbackModel='gemini-3.5-flash-lite';
+if (($status===503||($raw===false&&$status===0))&&$model!==$fallbackModel) {
+  error_log('Gemini primary request unavailable; retrying with Flash-Lite');
+  $model=$fallbackModel;
+  $url='https://generativelanguage.googleapis.com/v1beta/models/'.rawurlencode($model).':generateContent';
+  $raw=@file_get_contents($url,false,$context);
+  $status=0;
+  foreach (($http_response_header??[]) as $header) { if (preg_match('#^HTTP/\S+\s+(\d{3})#',$header,$m)) { $status=(int)$m[1]; break; } }
+}
 if ($raw===false) {
   error_log('Gemini API transport request failed');
   aiRespond(502,['error'=>'The API server could not reach Gemini. Check its network connection and try again.']);
 }
-$status=0;
-foreach (($http_response_header??[]) as $header) { if (preg_match('#^HTTP/\S+\s+(\d{3})#',$header,$m)) { $status=(int)$m[1]; break; } }
 if ($status===429) { header('Retry-After: 30'); aiRespond(429,['error'=>'Gemini is rate limited right now. Please try again shortly.']); }
 if ($status===503) { header('Retry-After: 5'); aiRespond(503,['error'=>'Gemini is temporarily busy. Please try again in a few seconds.']); }
 if ($status<200||$status>=300) {
