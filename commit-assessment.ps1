@@ -44,7 +44,7 @@ if (-not $gitEmail) { Invoke-Git config user.email 'ajay.backendbrains@gmail.com
 
 # Task 1: Full-stack task workflows. The API and React entry point are integrated
 # with the session and ownership checks required by Task 2.
-Invoke-Git add -- backend/public/index.php frontend/index.html frontend/package.json frontend/vite.config.js frontend/src/main.jsx frontend/src/main-v2.jsx frontend/src/forms.css frontend/src/feedback.css frontend/src/table.css frontend/src/style.css
+Invoke-Git add -- backend/public/index.php frontend/index.html frontend/package.json frontend/vite.config.js frontend/src/main.jsx frontend/src/main-v2.jsx frontend/src/forms.css frontend/src/feedback.css frontend/src/table.css frontend/src/links.css frontend/src/style.css
 Invoke-Git commit -m 'feat(task-1): build full-stack task manager CRUD' -m 'Add the PHP task API and React workspace for creating, listing, editing, changing status, and deleting tasks. Include status filters, bounded pagination, validation, and loading and error states. The integrated API is session-protected and applies task ownership checks.'
 
 # Task 2: Authentication and authorization walkthrough.

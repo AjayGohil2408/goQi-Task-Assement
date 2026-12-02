@@ -37,7 +37,7 @@ Invoke-Git add -- cloud/README.md
 Invoke-Git commit -m 'docs(task-6): add AWS deployment and release plan' -m 'Document the ECS, ECR, RDS, Secrets Manager, HTTPS, observability, and GitHub OIDC release path. Mark deployment as not executed because cloud account access is unavailable.'
 
 Write-Host 'Creating the Task 7 Gemini priority suggestion commit...'
-Invoke-Git add -- backend/public/ai.php backend/public/.htaccess backend/router.php frontend/index.html frontend/package.json frontend/src/main.jsx frontend/src/main-v2.jsx frontend/src/ai.css frontend/src/forms.css frontend/src/feedback.css frontend/src/table.css AI_FEATURE.md README.md .env.example docker-compose.yml
+Invoke-Git add -- backend/public/ai.php backend/public/.htaccess backend/router.php frontend/index.html frontend/package.json frontend/src/main.jsx frontend/src/main-v2.jsx frontend/src/forms.css frontend/src/feedback.css frontend/src/table.css frontend/src/links.css AI_FEATURE.md README.md .env.example docker-compose.yml configure-gemini-key.ps1
 Invoke-Git commit -m 'feat(task-7): add user-approved Gemini priority suggestions' -m 'Send the task title and description to Gemini only after an authenticated user requests a suggestion. Validate the structured priority response server-side and require explicit apply action in the UI.'
 
 Write-Host 'Pushing completed commits...'
